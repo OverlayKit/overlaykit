@@ -4,7 +4,38 @@ import { mkdtemp, writeFile, chmod, symlink, rm, stat, lstat } from 'node:fs/pro
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { settings, owned, IMAGE, NAME, SERIAL, privateJson, unitText, upgradedInstallation, relay, listen, openSocketRelays } from './core.mjs';
+import { settings, owned, IMAGE, NAME, SERIAL, privateJson, unitText, upgradedInstallation, relay, listen, openSocketRelays, deviceAccess, namespacedDeviceAccess } from './core.mjs';
+test('restored USB access follows the approved device group instead of the previous OS', () => {
+  assert.deepEqual(deviceAccess({ gid: 1002n, mode: 0o20660n }, [1000, 1002]), { gid: '1002', mode: 0o660 });
+  assert.deepEqual(deviceAccess({ gid: 949n, mode: 0o20660n }, [1000, 949]), { gid: '949', mode: 0o660 });
+  assert.throws(() => deviceAccess({ gid: 949n, mode: 0o20660n }, [1000, 1002]), /host-device-group-required/);
+});
+test('USB access refuses root, unrelated groups and insufficient or broad permissions', () => {
+  assert.throws(() => deviceAccess({ gid: 0n, mode: 0o20660n }, [0, 1000]), /invalid-device-group/);
+  assert.throws(() => deviceAccess({ gid: 65534n, mode: 0o20660n }, [1000, 65534]), /invalid-device-group/);
+  assert.throws(() => deviceAccess({ gid: 4294967295n, mode: 0o20660n }, []), /invalid-device-group/);
+  assert.throws(() => deviceAccess({ gid: 949, mode: 0o20660n }, [949]), /invalid-device-group/);
+  for (const mode of [0o20600n, 0o20640n, 0o20666n, 0o20664n]) {
+    assert.throws(() => deviceAccess({ gid: 949n, mode }, [949]), /unsafe-device-permissions/);
+  }
+});
+test('user-namespace overflow ownership is resolved without opening or granting the HID', () => {
+  const observed = { gid: 65534n, mode: 0o20660n, rdev: 62213n, ino: 210n };
+  const host = { gid: '949', mode: String(observed.mode), rdev: '62213', inode: '210', character: true };
+  const run = args => {
+    assert.ok(args.includes('--read-only') && args.includes('--cap-drop=ALL'));
+    assert.equal(args[args.indexOf('--network') + 1], 'none');
+    assert.equal(args[args.indexOf('--mount') + 1], 'type=bind,src=/dev/hidraw5,dst=/probe-device,readonly');
+    assert.ok(!args.includes('--device') && !args.includes('--privileged'));
+    assert.ok(args.includes(IMAGE));
+    return JSON.stringify(host);
+  };
+  assert.deepEqual(namespacedDeviceAccess('/dev/hidraw5', observed, { run, groups: () => [1000, 949] }), { gid: '949', mode: 0o660 });
+  assert.throws(() => namespacedDeviceAccess('/dev/hidraw5', observed, { run, groups: () => [1000] }), /host-device-group-required/);
+  for (const change of [{ inode: '211' }, { rdev: '1' }, { mode: '0' }, { character: false }]) {
+    assert.throws(() => namespacedDeviceAccess('/dev/hidraw5', observed, { run: () => JSON.stringify({ ...host, ...change }), groups: () => [949] }), /host-device-changed/);
+  }
+});
 const c = { schema: 1, installationId: 'a'.repeat(36), release: '/private/releases/' + 'a'.repeat(64), state: '/private/state', serial: SERIAL, attachDevice: false, adminPort: 38036, satellitePort: 36624 };
 test('only explicit private-mode ports are accepted', () => {
   assert.equal(settings(c), c);

@@ -1,0 +1,26 @@
+{
+  "agent": "Codex",
+  "humanPrincipal": "@rodrigoteamx",
+  "change": "CHG-0093",
+  "before": "Replace the previous system's hard-coded USB group 1002 with the new system's 949.",
+  "question": "Can the restored controller recover using only the current approved device's existing group permission and the original verified server authority?",
+  "overclaim": "Active services do not establish successful restoration, clean boot, working hardware or OBS rendering on a new OS.",
+  "minimalRefutation": "Check HID read/write access inside the existing container independently from verified TLS and signed device admission.",
+  "observed": {
+    "usb": "Container uid1000 with groups1000,1002 receives EACCES for approved MK2 /dev/hidraw5, currently group949 with group read/write permission.",
+    "transport": "Existing container verifies HTTPS /health200 with its pinned CA; independent Node22 client admits original bearer/trust and signed TestProd state without commands.",
+    "currentCompanion": "OverlayKit connection remains Connecting and the MK2 surface is disconnected.",
+    "namespace": "Hardened service maps only gid1000; overflow65534 is not the real device group. Read-only Docker metadata probe resolves949 without device access."
+  },
+  "evidence": "Current restoration inspection and artifacts/restoration-2026-10-28/ receipts; previous Oct24 acceptance remains historical.",
+  "after": "Probe independent USB and authority boundaries first; derive the existing device group at startup instead of substituting another OS-specific literal.",
+  "reordered": true,
+  "outOfScope": [
+    "New credentials or signing authority",
+    "Accepted ADR/SPEC edits",
+    "OBS launch, live-scene changes or broadcasting",
+    "Installing CHG-0092 OBS features as part of migration",
+    "USB recovery policy changes",
+    "Publication or automatic OS reboot"
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "overlaykit-governance-change/v2",
+  "id": "CHG-0093",
+  "status": "approved",
+  "risk": "high",
+  "owner": "@rodrigoteamx",
+  "title": "Recover the restored local Companion installation using the approved device's current USB group",
+  "changeClass": "architecture",
+  "specifications": [
+    "SPEC-0001"
+  ],
+  "decisions": [
+    "ADR-0003",
+    "ADR-0004",
+    "ADR-0018",
+    "ADR-0033",
+    "ADR-0035",
+    "ADR-0037",
+    "ADR-0038",
+    "ADR-0039"
+  ],
+  "claims": [
+    {
+      "kind": "fact",
+      "statement": "Codex implements under @rodrigoteamx. The human clarified that he installed a new OS and restored a backup, then explicitly authorized adapting USB permissions and restoring the Companion-to-OverlayKit connection with 'okay adelante'. This authorizes the bounded local repair and necessary Companion stop/upgrade/start, not evidence acceptance, publication, new OBS features or authority replacement.",
+      "evidence": "Current conversation 2026-10-28 and ops/companion-runtime/restoration-discovery.json.",
+      "blocking": false
+    },
+    {
+      "kind": "fact",
+      "statement": "On the restored Omarchy installation the approved MK2 serial maps to /dev/hidraw5 with group949; the existing container still grants group1002 and an in-container read/write access probe returns EACCES. The current runner hard-codes1002.",
+      "evidence": "Read-only sysfs/stat, container inspection and access probe in the current session.",
+      "blocking": false
+    },
+    {
+      "kind": "fact",
+      "statement": "Verified TLS /health200 succeeds from the existing container using the installed CA. An independent Node22 runtime admits the original bearer and separately captured trust bundle, verifies TestProd signed readiness and reports inactive without sending commands. Current Companion connection nevertheless remains Connecting.",
+      "evidence": "Current independent transport and signed admission probes; no secrets printed.",
+      "blocking": false
+    },
+    {
+      "kind": "inference",
+      "statement": "Deriving only the approved character device's existing group, requiring that the host operator already belongs to it and has group read/write permission, can recover USB access without granting all groups, root or broad device access. A fresh Companion process must re-admit signed server state rather than preserve stale operational memory.",
+      "evidence": "Container EACCES versus current host permissions; ADR-0035 restart boundary and SC-001/SC-003 probes.",
+      "blocking": false
+    },
+    {
+      "kind": "assumption",
+      "statement": "The approved serial and current device identity remain unique across the controlled cutover; changes in node, inode, rdev, group or permissions must be detected before accepting startup.",
+      "evidence": "Existing before/after device identity checks extended with permission metadata.",
+      "blocking": false
+    },
+    {
+      "kind": "unknown",
+      "statement": "Actual physical input and OBS rendering after this new-OS restoration remain unverified until the operator confirms them. Historic Oct24 evidence cannot satisfy that observation.",
+      "evidence": "Current disconnected surface and SPEC-0001 AC-014/AC-018; fresh human verification required before claiming functional restoration.",
+      "blocking": false
+    },
+    {
+      "kind": "fact",
+      "statement": "The hardened systemd user service maps only uid/gid1000; kernel stat presents the device owner group as overflow65534. The first activated repair recovered OverlayKit signed readiness but incorrectly forwarded65534 and retained HID EACCES. A read-only Docker metadata probe sees the actual group949 and matching inode/rdev/mode; original failed candidate evidence is retained.",
+      "evidence": "Current /proc service uid_map/gid_map, activation-receipt.json and Docker access/metadata probes.",
+      "blocking": false
+    }
+  ],
+  "successCriteria": [
+    {
+      "id": "SC-001",
+      "statement": "Use only the uniquely approved character device's current numeric group, require an existing host group membership and group read/write permission, refuse root or world-accessible device groups, and include group/mode in the existing race checks. When service user namespaces hide the owner as65534, resolve only its metadata through a pinned-image read-only bind without a device grant or network, verify character/inode/rdev/mode, and validate the actual group against the operator host NSS memberships. Overflow65534 is never granted.",
+      "verification": "Regression tests with old/new GIDs, insufficient permissions, root/unrelated groups and changed metadata; actual container access inspection."
+    },
+    {
+      "id": "SC-002",
+      "statement": "Keep a private pre-change configuration/profile backup and a verified rollback release. Prepare a new content-addressed candidate derived from the currently installed release with only the reviewed USB repair; preserve its module archives, CA, ports, profile, credentials and USB recovery policy.",
+      "verification": "Base/candidate manifests, exact diff hashes, private backup receipt and no unexpected candidate content changes."
+    },
+    {
+      "id": "SC-003",
+      "statement": "Activate the repair only for the identified owned Companion service/container with one HID owner. Re-establish signed readiness, connected MK2 and current feedback without sending production commands; record any remaining human input/OBS steps honestly.",
+      "verification": "Current service/container/device/readiness receipts and fresh operator confirmation. No stale physical or OBS acceptance."
+    },
+    {
+      "id": "SC-004",
+      "statement": "Required governance, quality and build checks pass. Accepted law, signing authority, Output/device credentials, USB recovery policy and unrelated applications remain unchanged.",
+      "verification": "npm run governance:check; npm run check; npm run build; scoped diff and restored installation receipts."
+    }
+  ],
+  "definitionOfDone": [
+    {
+      "id": "DOD-001",
+      "statement": "Explicit human repair authority, agent/principal, claim types and discovery precede the implementation.",
+      "evidence": "CHG-0093 and restoration-discovery.json."
+    },
+    {
+      "id": "DOD-002",
+      "statement": "Reviewable source/tests and a verified installed candidate with private rollback exist; remaining operator validation is distinguished from automated probes and GitHub gates.",
+      "evidence": "Source diff, candidate/backup/cutover receipts and bounded handoff report."
+    }
+  ]
+}
