@@ -57,3 +57,16 @@ than replacing an established authority. Backups of the data and CA contain secr
 Companion cutover requires the real Owner to issue a fresh least-privilege device
 credential and obtain its separate server trust bundle. The USB recovery policy is
 unchanged. Do not run two Companion instances against the same physical Stream Deck.
+
+Offline local Owner password rotation (CHG-0095):
+Refuses running while overlaykit-local-server.service is active, refuses CLI
+password arguments or non-TTY input, writes a mode-0600 backup under
+~/.local/state/overlaykit-local/auth-backups/, updates only owner.password with
+AuthService's scrypt parameters, and preserves owner identity, outputCredential
+(OBS Browser Source), Shows, Scenes and SQLite device credentials.
+
+  systemctl --user stop overlaykit-local-server
+  node ops/local-runtime/reset-owner-password.mjs
+  systemctl --user start overlaykit-local-server
+
+Then sign in at https://localhost:18443 with the existing Owner email and new password.

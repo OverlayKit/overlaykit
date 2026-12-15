@@ -64,7 +64,7 @@
     "proof:output-authority": "npm exec --workspace @overlaykit/server -- vitest run tests/e2e/authenticatedProgramRendering.test.ts",
     "proof:output-transport": "npm exec --workspace @overlaykit/server -- vitest run tests/e2e/authenticatedProgramRendering.test.ts",
     "proof:obs-acceptance": "npm exec --workspace @overlaykit/server -- vitest run tests/e2e/obsProgramCompositing.test.ts",
-    "test:local-runtime": "node --test ops/local-runtime/runtime.test.mjs",
+    "test:local-runtime": "node --test ops/local-runtime/runtime.test.mjs ops/local-runtime/reset-owner-password.test.mjs",
     "test:companion-runtime": "node --test ops/companion-runtime/core.test.mjs ops/companion-runtime/bridge.test.mjs ops/companion-runtime/upgrade.test.mjs"
   },
   "optionalDependencies": {
