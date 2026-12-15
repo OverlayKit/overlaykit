@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "overlaykit-governance-change/v2",
+  "id": "CHG-0095",
+  "title": "Add an offline local Owner password rotation utility preserving Output and Show authority",
+  "status": "approved",
+  "changeClass": "security",
+  "risk": "medium",
+  "owner": "@rodrigoteamx",
+  "decisions": [
+    "ADR-0003",
+    "ADR-0004",
+    "ADR-0018",
+    "ADR-0037",
+    "ADR-0039"
+  ],
+  "specifications": [
+    "SPEC-0001"
+  ],
+  "claims": [
+    {
+      "kind": "fact",
+      "statement": "Antigravity (Gemini 4 Neon) implements under human principal @rodrigoteamx. On 2026-12-15 Rodrigo confirmed he forgot the local Studio Owner password created on 2026-10-24 and explicitly authorized building a governed offline local Owner password rotation utility ('asi que adelante con tu plan'). This authorizes the local operator utility, tests, documentation and PR preparation, not password handling by the agent, bypassing authentication, mutating live services, or merging without review.",
+      "evidence": "Conversation 2026-12-15 with @rodrigoteamx; SPEC-0001 REQ-SEC-001/002/003 and US-002.",
+      "blocking": false
+    },
+    {
+      "kind": "fact",
+      "statement": "OverlayKit stores local Owner credentials as an irreversible scrypt verifier (N=32768, r=8, p=1, keylen=64, 24-byte base64url salt) alongside outputCredential inside ~/.local/state/overlaykit-local/server/auth.json (schema overlaykit-local-auth/v2), and currently provides no password reset flow. Deleting auth.json would destroy outputCredential and break existing OBS Browser Source authentication.",
+      "evidence": "server/src/auth/AuthService.ts, server/src/auth/FileAuthStore.ts, server/src/auth/types.ts.",
+      "blocking": false
+    },
+    {
+      "kind": "inference",
+      "statement": "An offline operator CLI in ops/local-runtime/reset-owner-password.mjs that refuses running while overlaykit-local-server.service is active, refuses CLI/non-TTY password input, prompts twice with hidden TTY echo, creates a mode-0600 pre-change backup, hashes with AuthService's exact scrypt parameters and atomically replaces auth.json while preserving owner metadata and outputCredential lets the local host owner recover Studio access without exposing passwords to agents, shell history, argv, or logs, and without disturbing OBS Outputs, Shows, Scenes or SQLite device credentials.",
+      "evidence": "ops/local-runtime/reset-owner-password.mjs, ops/local-runtime/reset-owner-password.test.mjs, server/tests/unit/resetOwnerPassword.test.ts.",
+      "blocking": false
+    },
+    {
+      "kind": "assumption",
+      "statement": "The human owner runs the utility locally after stopping overlaykit-local-server.service, chooses a new 12..256-character password directly in their own terminal, restarts overlaykit-local-server.service, and signs in through Studio over HTTPS. Interactive sessions are held in memory so stopping/starting the server also invalidates any prior sessions.",
+      "evidence": "ops/local-runtime/USAGE.txt and server/src/auth/AuthService.ts.",
+      "blocking": false
+    },
+    {
+      "kind": "unknown",
+      "statement": "Actual live Owner sign-in on Rodrigo's workstation after running the utility cannot be observed by the agent and remains verified by the human operator directly in Studio.",
+      "evidence": "Password secrecy boundary; operator verification required.",
+      "blocking": false
+    }
+  ],
+  "successCriteria": [
+    {
+      "id": "SC-001",
+      "statement": "reset-owner-password.mjs refuses running while overlaykit-local-server.service is active/activating/reloading/deactivating, refuses CLI password/unexpected arguments and non-TTY CLI execution, refuses missing/unbootstrapped/malformed/symlinked/group-or-world-accessible auth files, and enforces AuthService's 12..256 character length and confirmation match.",
+      "verification": "ops/local-runtime/reset-owner-password.test.mjs refusal and validation tests."
+    },
+    {
+      "id": "SC-002",
+      "statement": "Rotation writes a verified mode-0600 backup in a mode-0700 backup directory before atomically replacing auth.json (fsync + rename, mode 0600), updates only owner.password using AuthService's exact scrypt parameters, preserves owner identity/roles/createdAt and outputCredential verbatim, and never emits password, salt, hash or output digest.",
+      "verification": "ops/local-runtime/reset-owner-password.test.mjs and server/tests/unit/resetOwnerPassword.test.ts proving real AuthService.login() accepts the new password, rejects the old password, and AuthService.authenticateOutputToken() remains valid."
+    },
+    {
+      "id": "SC-003",
+      "statement": "Required governance, licensing, lint, type-check, test and build gates pass without changing accepted ADRs, SPEC-0001, server authentication routes, or live service state.",
+      "verification": "npm run governance:check; npm run check; npm run build; git diff --check."
+    }
+  ],
+  "definitionOfDone": [
+    {
+      "id": "DOD-001",
+      "statement": "CHG-0095 records human authorization, actor identity, typed claims and scope boundaries before implementation.",
+      "evidence": "CHG-0095.json and compiled manifest.json."
+    },
+    {
+      "id": "DOD-002",
+      "statement": "Utility, regression tests, real AuthService compatibility test and USAGE.txt operator instructions are complete and all local gates pass.",
+      "evidence": "ops/local-runtime/reset-owner-password.mjs, tests, USAGE.txt, and check/build outputs."
+    }
+  ]
+}
