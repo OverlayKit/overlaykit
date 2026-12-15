@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { chmod, lstat, readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { chmod, lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import net from 'node:net';
+import { userInfo } from 'node:os';
 import { systemdQuote as q } from '../local-runtime/runtime.mjs';
 export const IMAGE = 'ghcr.io/bitfocus/companion/companion:v4.3.3@sha256:2ff41215ab2ed77b5ec3dd74c5e6ec3b01354f57a7ca301b16017444d395544e';
 export const NAME = 'overlaykit-companion-local';
@@ -49,6 +50,28 @@ export function cleanup(c) {
   // --rm normally removed it already; removal is restricted to the inspected ID.
   try { docker(['rm', value.Id]); } catch (e) { if (!String(e.stderr).toLowerCase().includes('no such container')) throw e; }
 }
+// Never transfer an old OS's group number into the restored container.
+// Limit the additional group to authority the operator already has for this HID.
+export function deviceAccess(s, groups = process.getgroups()) {
+  if (typeof s.gid !== 'bigint' || typeof s.mode !== 'bigint' || s.gid <= 0n || s.gid === 65534n || s.gid > 4294967294n) throw new Error('invalid-device-group');
+  if (!groups.includes(Number(s.gid))) throw new Error('host-device-group-required');
+  if ((s.mode & 0o060n) !== 0o060n || (s.mode & 0o007n) !== 0n) throw new Error('unsafe-device-permissions');
+  return { gid: String(s.gid), mode: Number(s.mode & 0o777n) };
+}
+// User-service filesystem hardening can map only the operator's primary GID.
+// Inspect unmapped ownership through the existing Docker daemon, with a read-only
+// bind and NO device-cgroup grant: this probe cannot open or control the HID.
+export function namespacedDeviceAccess(file, observed, { run = docker, groups = () => {
+  const text = execFileSync('/usr/bin/id', ['-G', '--', userInfo().username], { encoding: 'utf8', timeout: 5000 }).trim();
+  if (!/^\d+(?:\s+\d+)*$/.test(text)) throw new Error('host-groups-unavailable');
+  return text.split(/\s+/).map(Number);
+} } = {}) {
+  if (!path.isAbsolute(file) || /[,\r\n\0]/.test(file)) throw new Error('unsafe-device-path');
+  const code = "const fs=require('node:fs'),s=fs.lstatSync('/probe-device',{bigint:true});console.log(JSON.stringify({gid:String(s.gid),mode:String(s.mode),rdev:String(s.rdev),inode:String(s.ino),character:s.isCharacterDevice()}))";
+  const host = JSON.parse(run(['run', '--rm', '--network', 'none', '--read-only', '--user', `${process.getuid()}:${process.getgid()}`, '--cap-drop=ALL', '--security-opt=no-new-privileges', '--security-opt=label=disable', '--mount', `type=bind,src=${file},dst=/probe-device,readonly`, '--entrypoint', '/app/node-runtimes/node22/bin/node', IMAGE, '-e', code]));
+  if (host.character !== true || host.rdev !== String(observed.rdev) || host.inode !== String(observed.ino) || host.mode !== String(observed.mode) || !/^\d+$/.test(host.gid)) throw new Error('host-device-changed');
+  return deviceAccess({ gid: BigInt(host.gid), mode: observed.mode }, groups());
+}
 export async function device({ sys = '/sys/class/hidraw', dev = '/dev' } = {}) {
   const found = [];
   for (const name of await readdir(sys)) {
@@ -59,9 +82,10 @@ export async function device({ sys = '/sys/class/hidraw', dev = '/dev' } = {}) {
   }
   if (found.length !== 1 || found[0].serial !== SERIAL || found[0].id !== '0003:00000FD9:00000080') throw new Error('unique-approved-device-required');
   const file = path.join(dev, found[0].name);
-  const s = await stat(file, { bigint: true });
+  const s = await lstat(file, { bigint: true });
   if (!s.isCharacterDevice()) throw new Error('character-device-required');
-  return { file, serial: SERIAL, rdev: String(s.rdev), inode: String(s.ino) };
+  const access = s.gid === 65534n ? namespacedDeviceAccess(file, s) : deviceAccess(s);
+  return { file, serial: SERIAL, rdev: String(s.rdev), inode: String(s.ino), ...access };
 }
 // Opaque, bounded pipes. No application parsing or payload/frame logging.
 export function relay(target, clients = new Set(), maximum = 64) {

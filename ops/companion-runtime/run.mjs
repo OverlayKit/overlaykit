@@ -43,7 +43,7 @@ try {
     if (users.status === 0 || users.stdout?.trim()) throw new Error('device-already-open');
     if (users.status !== 1 || users.stderr?.trim()) throw new Error('device-ownership-unknown');
   } else mount(path.join(c.state, 'empty-sys'), '/sys');
-  if (selected) { args.push('--device', `${selected.file}:${selected.file}:rw`, '--group-add', '1002'); mount('/run/udev', '/run/udev'); }
+  if (selected) { args.push('--device', `${selected.file}:${selected.file}:rw`, '--group-add', selected.gid); mount('/run/udev', '/run/udev'); }
   args.push('--entrypoint', '/app/node-runtimes/node22/bin/node', IMAGE, '/overlaykit-release/ops/companion-runtime/child.cjs');
   if (selected && JSON.stringify(await device()) !== JSON.stringify(selected)) throw new Error('device-changed');
   const id = docker(args).trim();
